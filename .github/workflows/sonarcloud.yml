@@ -1,0 +1,42 @@
+
+name: SonarQube Cloud
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    name: Pruebas y análisis de calidad
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[socks]" pytest pytest-cov pytest-httpbin==2.1.0 "httpbin~=0.10.0" pytest-mock pytest-xdist trustme
+
+      - name: Ejecutar pruebas y generar cobertura
+        run: |
+          python -m pytest tests/test_requests.py -q -k "not connect_timeout and not total_timeout_connect" --cov=src/requests --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml
+
+      - name: Analizar con SonarQube Cloud
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
